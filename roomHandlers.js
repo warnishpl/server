@@ -146,6 +146,26 @@ export function handleMessage(ws, payload, rooms) {
   );
 }
 
+// Rysowanie
+export function handleDraw(ws, payload, rooms) {
+  if (!ws.room) return;
+  const { pos, color, lineWidth, action } = payload;
+  broadcast(
+    ws.room,
+    {
+      type: "draw",
+      payload: {
+        pos,
+        color,
+        lineWidth,
+        action,
+      },
+    },
+    ws,
+    rooms
+  );
+}
+
 //Dodaje nowy pokoj
 export function addRoom(room, rooms) {
   if (rooms.has(room)) return;

@@ -6,6 +6,7 @@ import {
   handleJoinRoom,
   handleLeaveRoom,
   handleMessage,
+  handleDraw,
   broadcast,
   broadcastUsersList,
   broadcastRoomsList,
@@ -47,6 +48,9 @@ wss.on("connection", (ws) => {
         break;
       case "message":
         handleMessage(ws, event.payload, rooms);
+        break;
+      case "draw":
+        handleDraw(ws, event.payload, rooms);
         break;
       default:
         console.warn("Unknown event:", event.type);
