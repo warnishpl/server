@@ -2,24 +2,38 @@ import { WebSocketServer } from "ws";
 import { randomUUID } from "crypto";
 import readline from "readline";
 import { handleConsoleInput } from "./commands.js";
-import {
-  handleJoinRoom,
-  handleLeaveRoom,
-  handleMessage,
-  handleDraw,
-  broadcast,
-  broadcastUsersList,
-  broadcastRoomsList,
-  addRoom,
-} from "./roomHandlers.js";
+import { roomHandlers } from "./roomHandlers.js";
+import { canvasHandlers } from "./canvasHandlers.js";
+import { broadcast } from "./broadcast.js";
 
 const PORT = 8080;
 const wss = new WebSocketServer({ port: PORT });
 
+const handlers = {
+  joinRoom: roomHandlers.handleJoinRoom,
+  leaveRoom: roomHandlers.handleLeaveRoom,
+  message: roomHandlers.handleMessage,
+  broadcast: broadcast,
+  broadcastAvailableRooms: roomHandlers.handleBroadcastAvailableRooms,
+  broadcastUserListInRoom: roomHandlers.handleBroadcastUserListInRoom,
+  addRoom: roomHandlers.handleAddRoom,
+  deleteRoom: roomHandlers.handleDeleteRoom,
+
+  draw: canvasHandlers.handleDraw,
+  // clearCanvas: canvasHandlers.handleClearCanvas       serwer -> klienci
+
+  // joinQueue: gameHandlers.handleJoinQueue,          klient -> serwer
+  // guess: gameHandlers.handleGuess,                  klient -> serwer
+  // updateQueue: gameHandlers.handleUpdateQueue,      serwer -> klienci
+  // startRound: gameHandlers.handleStartRound,        serwer -> klienci
+  // correctGuess: gameHandlers.handleCorrectGuess,    serwer -> klienci
+  // endRound: gameHandlers.handleEndRound,            serwer -> klienci
+};
+
 // Map<roomId, { name: string, clients: Set<WebSocket> }>
 const rooms = new Map();
-addRoom("Room1", rooms);
-addRoom("Room2", rooms);
+roomHandlers.handleAddRoom("Room1", rooms);
+roomHandlers.handleAddRoom("Room2", rooms);
 
 // Nasłuchuje nowych połączeń WebSocket
 wss.on("connection", (ws) => {
@@ -29,7 +43,6 @@ wss.on("connection", (ws) => {
 
   console.log(`New connection: ${ws.id}`);
 
-  // Obsługa wiadomości przychodzących od klienta
   ws.on("message", (msg) => {
     let event;
     try {
@@ -39,44 +52,18 @@ wss.on("connection", (ws) => {
       return;
     }
 
-    switch (event.type) {
-      case "joinRoom":
-        handleJoinRoom(ws, event.payload, rooms);
-        break;
-      case "leaveRoom":
-        handleLeaveRoom(ws, event.payload, rooms);
-        break;
-      case "message":
-        handleMessage(ws, event.payload, rooms);
-        break;
-      case "draw":
-        handleDraw(ws, event.payload, rooms);
-        break;
-      default:
-        console.warn("Unknown event:", event.type);
+    const handler = handlers[event.type];
+    if (handler) {
+      handler(ws, event.payload, rooms);
+    } else {
+      console.warn("Unknown event type:", event.type);
     }
   });
 
   // Obsługa rozłączenia klienta
   ws.on("close", () => {
     console.log(`${ws.user || ws.id} disconnected`);
-    if (ws.room && rooms.has(ws.room)) {
-      const roomObj = rooms.get(ws.room);
-      roomObj.clients.delete(ws);
-
-      broadcast(
-        ws.room,
-        {
-          type: "system",
-          payload: { text: `${ws.user || "Anon"} disconnected.` },
-        },
-        ws,
-        rooms
-      );
-
-      broadcastUsersList(ws.room, rooms);
-      broadcastRoomsList(rooms);
-    }
+    if (ws.room) roomHandlers.handleLeaveRoom(ws, { room: ws.room }, rooms);
   });
 });
 

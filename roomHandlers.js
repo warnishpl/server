@@ -1,5 +1,6 @@
 // roomHandlers.js
-import { trimString } from "./helpers.js";
+import { trimString, getUniqueNickname } from "./helpers.js";
+import { broadcast as handleBroadcast } from "./broadcast.js";
 
 // Dolaczenie do pokoju
 export function handleJoinRoom(ws, payload, rooms) {
@@ -32,7 +33,7 @@ export function handleJoinRoom(ws, payload, rooms) {
     const prevRoom = rooms.get(ws.room);
     prevRoom.clients.delete(ws);
 
-    broadcast(
+    handleBroadcast(
       ws.room,
       { type: "system", payload: { text: `${ws.user} left the room.` } },
       ws,
@@ -58,15 +59,15 @@ export function handleJoinRoom(ws, payload, rooms) {
   roomClients.add(ws);
 
   console.log(`${ws.user} joined ${room}`);
-  broadcast(
+  handleBroadcast(
     room,
     { type: "system", payload: { text: `${ws.user} joined the room.` } },
     ws,
     rooms
   );
 
-  broadcastUsersList(room, rooms);
-  broadcastRoomsList(rooms);
+  handleBroadcastUserListInRoom(room, rooms);
+  handleBroadcastAvailableRooms(rooms);
 
   ws.send(
     JSON.stringify({
@@ -81,27 +82,6 @@ export function handleJoinRoom(ws, payload, rooms) {
   );
 }
 
-// Zwraca unikalny nick
-function getUniqueNickname(user, roomClients) {
-  let nickname = user;
-  let counter = 1;
-
-  // Sprawdza, czy nick już istnieje
-  const isTaken = (name) => {
-    for (const client of roomClients) {
-      if (client.user === name) return true;
-    }
-    return false;
-  };
-
-  while (isTaken(nickname)) {
-    nickname = `${user}#${counter}`;
-    counter++;
-  }
-
-  return nickname;
-}
-
 // Opuszczenie pokoju
 export function handleLeaveRoom(ws, payload, rooms) {
   const { room } = payload;
@@ -109,7 +89,7 @@ export function handleLeaveRoom(ws, payload, rooms) {
     const roomObj = rooms.get(room);
     roomObj.clients.delete(ws);
 
-    broadcast(
+    handleBroadcast(
       room,
       { type: "system", payload: { text: `${ws.user} left the room.` } },
       ws,
@@ -117,9 +97,9 @@ export function handleLeaveRoom(ws, payload, rooms) {
     );
 
     if (ws.room && rooms.has(ws.room)) {
-      broadcastUsersList(ws.room, rooms);
+      handleBroadcastUserListInRoom(ws.room, rooms);
     }
-    broadcastRoomsList(rooms);
+    handleBroadcastAvailableRooms(rooms);
   }
   ws.room = null;
 }
@@ -130,7 +110,7 @@ export function handleMessage(ws, payload, rooms) {
   let { text } = payload;
   text = trimString(text);
   console.log(`[${ws.room}] ${ws.user}: ${text}`);
-  broadcast(
+  handleBroadcast(
     ws.room,
     {
       type: "message",
@@ -146,35 +126,15 @@ export function handleMessage(ws, payload, rooms) {
   );
 }
 
-// Rysowanie
-export function handleDraw(ws, payload, rooms) {
-  if (!ws.room) return;
-  const { pos, color, lineWidth, action } = payload;
-  broadcast(
-    ws.room,
-    {
-      type: "draw",
-      payload: {
-        pos,
-        color,
-        lineWidth,
-        action,
-      },
-    },
-    ws,
-    rooms
-  );
-}
-
 //Dodaje nowy pokoj
-export function addRoom(room, rooms) {
+export function handleAddRoom(room, rooms) {
   if (rooms.has(room)) return;
   rooms.set(room, { name: room, clients: new Set() });
-  broadcastRoomsList(rooms);
+  handleBroadcastAvailableRooms(rooms);
 }
 
 // Usuwa pokoj jesli jest pusty
-export function deleteRoom(roomId, rooms) {
+export function handleDeleteRoom(roomId, rooms) {
   if (!rooms.has(roomId)) return;
   const roomObj = rooms.get(roomId);
   if (roomObj.clients.size !== 0) {
@@ -182,25 +142,13 @@ export function deleteRoom(roomId, rooms) {
     console.log(`Room ${roomId} is not empty.`);
   } else {
     rooms.delete(roomId);
-    broadcastRoomsList(rooms);
+    handleBroadcastAvailableRooms(rooms);
     console.log(`Room ${roomId} has been closed.`);
   }
 }
 
-// Wysyla wiadomosc do wszystkich klientow w pokoju
-export function broadcast(roomId, data, excludeClient = null, rooms) {
-  if (!rooms.has(roomId)) return;
-  const { clients } = rooms.get(roomId);
-
-  for (const client of clients) {
-    if (client.readyState === 1 && client !== excludeClient) {
-      client.send(JSON.stringify(data));
-    }
-  }
-}
-
 // Lista userów w pokoju
-export function broadcastUsersList(roomId, rooms) {
+export function handleBroadcastUserListInRoom(roomId, rooms) {
   if (!rooms.has(roomId)) return;
   const { clients } = rooms.get(roomId);
   const users = Array.from(clients).map((c) => ({
@@ -218,7 +166,7 @@ export function broadcastUsersList(roomId, rooms) {
 }
 
 // Lista pokoi
-export function broadcastRoomsList(rooms) {
+export function handleBroadcastAvailableRooms(rooms) {
   const roomsArray = Array.from(rooms.entries()).map(([id, roomObj]) => ({
     id,
     name: roomObj.name,
@@ -235,3 +183,14 @@ export function broadcastRoomsList(rooms) {
     }
   }
 }
+
+export const roomHandlers = {
+  handleJoinRoom,
+  handleLeaveRoom,
+  handleMessage,
+  handleBroadcast,
+  handleBroadcastUserListInRoom,
+  handleBroadcastAvailableRooms,
+  handleAddRoom,
+  handleDeleteRoom,
+};

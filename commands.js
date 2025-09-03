@@ -1,9 +1,4 @@
-import {
-  handleJoinRoom,
-  handleLeaveRoom,
-  addRoom,
-  deleteRoom,
-} from "./roomHandlers.js";
+import { roomHandlers } from "./roomHandlers.js";
 // Funkcja do obslugi linii wpisanej w konsoli
 // Rozpoznaje komendy administratora zaczynajace sie od "/" i wykonuje odpowiednie akcje
 export function handleConsoleInput(input, rooms) {
@@ -29,7 +24,7 @@ export function handleConsoleInput(input, rooms) {
         return;
       }
 
-      addRoom(roomId, rooms);
+      roomHandlers.addRoom(roomId, rooms);
       console.log(`Room ${roomId} has been added.`);
       return;
     }
@@ -41,7 +36,7 @@ export function handleConsoleInput(input, rooms) {
         return;
       }
 
-      deleteRoom(roomId, rooms);
+      roomHandlers.deleteRoom(roomId, rooms);
 
       return;
     }
@@ -193,10 +188,10 @@ function moveUserToRoom(nick, newRoomId, rooms) {
   }
 
   // usuń ze starego pokoju
-  handleLeaveRoom(foundUser, { room: oldRoomId }, rooms);
+  roomHandlers.handleLeaveRoom(foundUser, { room: oldRoomId }, rooms);
 
   // dołącz do nowego
-  handleJoinRoom(foundUser, { user: nick, room: newRoomId }, rooms);
+  roomHandlers.handleJoinRoom(foundUser, { user: nick, room: newRoomId }, rooms);
 
   console.log(`User ${nick} moved from ${oldRoomId} to ${newRoomId}`);
 }
